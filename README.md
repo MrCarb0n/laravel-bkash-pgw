@@ -4,8 +4,8 @@ bKash PGW (Tokenized Checkout) integration for Laravel — payments, refunds, ag
 
 [![Packagist Version](https://img.shields.io/packagist/v/mrcarb0n/laravel-bkash-pgw.svg)](https://packagist.org/packages/mrcarb0n/laravel-bkash-pgw)
 [![Packagist Downloads](https://img.shields.io/packagist/dt/mrcarb0n/laravel-bkash-pgw.svg)](https://packagist.org/packages/mrcarb0n/laravel-bkash-pgw)
-[![PHP Version](https://img.shields.io/badge/PHP-7.4%2B-8892BF.svg)](https://php.net)
-[![Laravel Version](https://img.shields.io/badge/Laravel-6%2B-FF2D20.svg)](https://laravel.com)
+[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-8892BF.svg)](https://php.net)
+[![Laravel Version](https://img.shields.io/badge/Laravel-11%2B-FF2D20.svg)](https://laravel.com)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen.svg)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-brightgreen.svg)](https://phpstan.org)
 
@@ -22,8 +22,8 @@ bKash PGW (Tokenized Checkout) integration for Laravel — payments, refunds, ag
 
 ## Requirements
 
-- PHP 7.4+
-- Laravel 6+
+- PHP 8.2+
+- Laravel 11+ (12 supported)
 - Guzzle 7+
 - bKash merchant account ([developer.bka.sh](https://developer.bka.sh))
 
@@ -48,7 +48,6 @@ php artisan bkash:test-sandbox
 use Tiash\LaravelBkash\Facades\Bkash;
 
 $response = Bkash::payment()->create([
-    'mode'                  => '0011',
     'payerReference'        => 'ORDER_123',
     'callbackURL'           => route('bkash.callback'),
     'amount'                => 100.00,
@@ -78,7 +77,7 @@ Fulfil orders by listening for `PaymentCompleted` — full flow in [docs/payment
 ## Testing
 
 ```bash
-composer test                                    # 42 tests
+composer test                                    # 74 tests
 vendor/bin/phpstan analyse --no-progress         # static analysis
 php artisan bkash:test-sandbox                   # live sandbox smoke test
 ```

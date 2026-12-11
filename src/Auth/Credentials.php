@@ -31,11 +31,6 @@ class Credentials
         return $config;
     }
 
-    public function all(): array
-    {
-        return $this->accounts;
-    }
-
     public function has(string $account): bool
     {
         return isset($this->accounts[$account]);

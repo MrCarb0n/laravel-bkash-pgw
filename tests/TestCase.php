@@ -35,10 +35,7 @@ class TestCase extends OrchestraTestCase
                 'connect_timeout' => 10,
                 'retry'           => 2,
             ],
-            'log' => [
-                'channel'    => null,
-                'log_tokens' => false,
-            ],
+            'webhook_topic_arn' => 'arn:aws:sns:ap-southeast-1:123456789012:merchant',
         ]);
     }
 }

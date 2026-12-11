@@ -61,8 +61,14 @@ class BkashServiceProvider extends ServiceProvider
                 : 'https://tokenized.pay.bka.sh'), '/');
         };
 
+        // Legacy versioned tokenized base (payout B2B family only).
         $baseUrl = function ($app) use ($host) {
             return "{$host($app)}/{$app['config']['bkash']['api_version']}/tokenized";
+        };
+
+        // Current v2 Tokenized Checkout base (payments, agreements, auth, query, search).
+        $v2BaseUrl = function ($app) use ($host) {
+            return "{$host($app)}/v2/tokenized-checkout";
         };
 
         $this->app->singleton(ResponseNormalizer::class);
@@ -79,47 +85,53 @@ class BkashServiceProvider extends ServiceProvider
             $cacheStore = $app['config']['bkash']['cache']['store'] ?? null;
             $cache = $cacheStore ? $app['cache']->store($cacheStore) : $app['cache']->driver();
             $ttlBuffer = $app['config']['bkash']['cache']['ttl_buffer'] ?? 300;
-            return new TokenCache($cache, $ttlBuffer);
+            $scope = !empty($app['config']['bkash']['sandbox']) ? 'sandbox' : 'production';
+
+            return new TokenCache($cache, $ttlBuffer, $scope);
         });
 
-        $this->app->singleton(TokenManager::class, function ($app) use ($baseUrl) {
+        $this->app->singleton(TokenManager::class, function ($app) use ($v2BaseUrl) {
             return new TokenManager(
                 $app[BkashClientInterface::class],
                 $app[TokenCache::class],
                 $app[Credentials::class],
-                $baseUrl($app)
+                $v2BaseUrl($app),
             );
         });
 
         $this->app->singleton(IdempotencyLock::class, function ($app) {
             $cacheStore = $app['config']['bkash']['cache']['store'] ?? null;
             $cache = $cacheStore ? $app['cache']->store($cacheStore) : $app['cache']->driver();
+
             return new IdempotencyLock($cache);
         });
 
         $this->app->singleton(SnsCertificateStore::class, function ($app) {
             $cacheStore = $app['config']['bkash']['cache']['store'] ?? null;
             $cache = $cacheStore ? $app['cache']->store($cacheStore) : $app['cache']->driver();
+
             return new SnsCertificateStore($cache);
         });
 
         $this->app->singleton(SnsSignatureVerifier::class, function ($app) {
             $cacheStore = $app['config']['bkash']['cache']['store'] ?? null;
             $cache = $cacheStore ? $app['cache']->store($cacheStore) : $app['cache']->driver();
+
             return new SnsSignatureVerifier(
                 $app[SnsCertificateStore::class],
                 $cache,
+                86400,
+                $app['config']['bkash']['webhook_topic_arn'] ?? null,
             );
         });
 
-        $this->app->singleton(TokenizedPaymentApi::class, function ($app) use ($baseUrl) {
+        $this->app->singleton(TokenizedPaymentApi::class, function ($app) use ($v2BaseUrl) {
             return new TokenizedPaymentApi(
                 $app[BkashClientInterface::class],
                 $app[TokenManager::class],
-                $app[Credentials::class],
                 $app[IdempotencyLock::class],
-                $baseUrl($app),
-                $app['config']['bkash']['callback_url'] ?? ''
+                $v2BaseUrl($app),
+                $app['config']['bkash']['callback_url'] ?? '',
             );
         });
 
@@ -128,18 +140,16 @@ class BkashServiceProvider extends ServiceProvider
             return new RefundApi(
                 $app[BkashClientInterface::class],
                 $app[TokenManager::class],
-                $app[Credentials::class],
-                $host($app)
+                $host($app),
             );
         });
 
-        $this->app->singleton(AgreementApi::class, function ($app) use ($baseUrl) {
+        $this->app->singleton(AgreementApi::class, function ($app) use ($v2BaseUrl) {
             return new AgreementApi(
                 $app[BkashClientInterface::class],
                 $app[TokenManager::class],
-                $app[Credentials::class],
-                $baseUrl($app),
-                $app['config']['bkash']['callback_url'] ?? ''
+                $v2BaseUrl($app),
+                $app['config']['bkash']['callback_url'] ?? '',
             );
         });
 
@@ -155,12 +165,43 @@ class BkashServiceProvider extends ServiceProvider
         };
 
         $this->app->singleton(PayoutApi::class, function ($app) use ($baseUrl, $checkoutBase) {
+            // The checkout host rejects tokenized-host credentials (sandbox-verified):
+            // B2C authenticates through its own token manager, using per-account
+            // checkout_* credentials when all four are set, else the main ones.
+            $checkoutAccounts = [];
+            foreach (($app['config']['bkash']['accounts'] ?? []) as $name => $account) {
+                $hasCheckout = !empty($account['checkout_app_key'])
+                    && !empty($account['checkout_app_secret'])
+                    && !empty($account['checkout_username'])
+                    && !empty($account['checkout_password']);
+
+                $checkoutAccounts[$name] = $hasCheckout ? [
+                    'app_key'    => $account['checkout_app_key'],
+                    'app_secret' => $account['checkout_app_secret'],
+                    'username'   => $account['checkout_username'],
+                    'password'   => $account['checkout_password'],
+                ] : $account;
+            }
+
+            $cacheStore = $app['config']['bkash']['cache']['store'] ?? null;
+            $cache = $cacheStore ? $app['cache']->store($cacheStore) : $app['cache']->driver();
+            $scope = !empty($app['config']['bkash']['sandbox']) ? 'sandbox' : 'production';
+
+            $checkoutTokenManager = new TokenManager(
+                $app[BkashClientInterface::class],
+                new TokenCache($cache, $app['config']['bkash']['cache']['ttl_buffer'] ?? 300, 'checkout-' . $scope),
+                new Credentials($checkoutAccounts),
+                $checkoutBase($app) . '/checkout',
+                '/token/grant',
+                '/token/refresh',
+            );
+
             return new PayoutApi(
                 $app[BkashClientInterface::class],
                 $app[TokenManager::class],
-                $app[Credentials::class],
                 $baseUrl($app),
-                $checkoutBase($app)
+                $checkoutBase($app),
+                $checkoutTokenManager,
             );
         });
 
@@ -189,6 +230,10 @@ class BkashServiceProvider extends ServiceProvider
 
             if (empty(config('bkash.callback_url'))) {
                 throw new \RuntimeException('bKash config missing: callback_url');
+            }
+
+            if (empty(config('bkash.webhook_topic_arn'))) {
+                throw new \RuntimeException('bKash config missing: webhook_topic_arn');
             }
         }
     }

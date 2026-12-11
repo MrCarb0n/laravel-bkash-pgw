@@ -27,14 +27,11 @@ class ResponseNormalizer
                 $decoded = json_decode($body, true);
                 if (is_array($decoded)) {
                     $data = $decoded;
-                    $message = $decoded['errorMessage'] ?? $decoded['errorMessageEn'] ?? $decoded['statusMessage'] ?? $message;
+                    $message = $this->extractMessage($data) ?? $message;
                 }
             }
 
-            $errorCode = $data['errorCode'] ?? $data['statusCode'] ?? (string) $statusCode;
-            if (ErrorCodeMap::has($errorCode)) {
-                $message = ErrorCodeMap::getMessage($errorCode);
-            }
+            $errorCode = $this->extractCode($data) ?? (string) $statusCode;
 
             throw new ApiException($message, $errorCode, $data);
         }
@@ -49,23 +46,48 @@ class ResponseNormalizer
             throw new NetworkException('bKash returned invalid JSON: ' . substr($body, 0, 200));
         }
 
-        if (isset($data['errorCode']) || isset($data['statusCode'])) {
-            if (($data['errorCode'] ?? null) !== '0000' && ($data['statusCode'] ?? null) !== '0000') {
-                $errorCode = $data['errorCode'] ?? $data['statusCode'] ?? 'UNKNOWN';
-                $message = $data['errorMessage'] ?? $data['errorMessageEn'] ?? $data['statusMessage'] ?? 'bKash API error';
-
-                if (ErrorCodeMap::has($errorCode)) {
-                    $message = ErrorCodeMap::getMessage($errorCode);
-                }
-
-                throw new ApiException(
-                    $message,
-                    $errorCode,
-                    $data
-                );
-            }
+        $errorCode = $this->extractCode($data);
+        if ($errorCode !== null && $errorCode !== '0000') {
+            throw new ApiException(
+                $this->extractMessage($data) ?? 'bKash API error',
+                $errorCode,
+                $data,
+            );
         }
 
         return $data;
+    }
+
+    /**
+     * v2 APIs use externalCode; legacy APIs use errorCode/statusCode.
+     */
+    private function extractCode(array $data): ?string
+    {
+        foreach (['externalCode', 'errorCode', 'statusCode'] as $key) {
+            if (isset($data[$key]) && $data[$key] !== '') {
+                return (string) $data[$key];
+            }
+        }
+
+        return null;
+    }
+
+    private function extractMessage(array $data): ?string
+    {
+        $message = $data['errorMessageEn']
+            ?? $data['errorMessage']
+            ?? $data['statusMessage']
+            ?? null;
+
+        if ($message === null) {
+            return null;
+        }
+
+        $code = $this->extractCode($data);
+        if ($code !== null && ErrorCodeMap::has($code)) {
+            return ErrorCodeMap::getMessage($code);
+        }
+
+        return (string) $message;
     }
 }

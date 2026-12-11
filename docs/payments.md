@@ -6,7 +6,6 @@
 use Tiash\LaravelBkash\Facades\Bkash;
 
 $response = Bkash::payment()->create([
-    'mode'                  => '0011',   // 0011 = checkout, 0001 = agreement payment
     'payerReference'        => 'ORDER_123',
     'callbackURL'           => route('bkash.callback'),
     'amount'                => 100.00,
@@ -22,7 +21,7 @@ Response:
 
 ```php
 [
-    'paymentID'  => 'TR0011xxOTmQW1787578438417', // expires after 24h, one execution only
+    'paymentId'  => 'TR0011xxOTmQW1787578438417', // expires after 24h, one execution attempt only
     'bkashURL'   => 'https://sandbox.payment.bkash.com/...',
     'statusCode' => '0000',
 ]
@@ -34,7 +33,9 @@ Redirect the user to `bkashURL`.
 
 The `/bkash/callback` route is registered automatically. On `status=success` it executes the payment and fires events.
 
-There is no callback signature check: bKash's callback signing scheme is undocumented. The execute API is the verification — it is a server-to-server, single-use call that only completes for a genuinely paid paymentID.
+There is no callback signature check: bKash's callback signing scheme is undocumented. The execute API is the verification — it is a server-to-server, single-attempt call that only completes for a genuinely paid payment.
+
+Agreement callbacks arrive with `agreementId` (no `paymentID`); payment-with-agreement callbacks carry both and are executed via the payment-with-agreement endpoint. The package deduplicates completion events per transaction (90 days in cache) so browser refreshes do not re-fire listeners — but a payment can still produce both a callback event and a webhook event, so your listeners must be idempotent by `trxId` (see Events below).
 
 Override the pages by publishing views:
 
@@ -54,7 +55,7 @@ if (($response['transactionStatus'] ?? '') === 'Completed') {
 }
 ```
 
-`execute()` is guarded by an idempotency lock per paymentID, so double-submits cannot charge twice.
+`execute()` is guarded by an idempotency lock per paymentId, so double-submits cannot charge twice. If execute times out, the callback handler falls back to `query()` before reporting failure — never retry execute blindly (bKash allows one attempt per paymentId).
 
 ## Query status
 
@@ -77,6 +78,7 @@ Use this to confirm a transaction when you only have the bKash trxID (e.g. from 
 | Event | Fired when |
 |---|---|
 | `PaymentCompleted` | callback/webhook reports `Completed` |
+| `AgreementCompleted` | callback reports agreement `Completed` (no payment made) |
 | `PaymentFailed` | callback/webhook reports `Failed`/`Cancelled` |
 
 ```php
@@ -93,10 +95,12 @@ class FulfillOrder
 {
     public function handle(PaymentCompleted $event): void
     {
-        $data = $event->data;
+        $data = $event->payload;
 
+        // Idempotent by trxId: callback and webhook can both deliver this payment.
         Order::where('invoice_number', $data['merchantInvoiceNumber'])
-            ->update(['status' => 'paid', 'trx_id' => $data['trxID']]);
+            ->where('status', '!=', 'paid')
+            ->update(['status' => 'paid', 'trx_id' => $data['trxId']]);
     }
 }
 ```

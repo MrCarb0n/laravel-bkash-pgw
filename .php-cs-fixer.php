@@ -11,7 +11,7 @@ return (new PhpCsFixer\Config())
         'array_syntax' => ['syntax' => 'short'],
         'blank_line_after_opening_tag' => true,
         'blank_line_before_statement' => [
-            'statements' => ['return', 'throw', 'break', 'continue', 'declare', 'try', 'catch', 'finally'],
+            'statements' => ['return', 'throw', 'break', 'continue', 'declare', 'try'],
         ],
         'concat_space' => ['spacing' => 'one'],
         'declare_strict_types' => false,
@@ -72,4 +72,4 @@ return (new PhpCsFixer\Config())
         'yoda_style' => false,
     ])
     ->setFinder($finder)
-    ->setRiskyAllowed(false);
+    ->setRiskyAllowed(true);

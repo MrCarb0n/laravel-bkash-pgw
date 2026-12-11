@@ -55,7 +55,7 @@ Raise from level 5 to max and clear the findings. Money paths deserve the
 strictest static analysis we can get for free.
 
 ### 7. CI matrix
-No CI yet. Add PHP 8.1–8.4 × Laravel 10–12 running `composer test` +
+No CI yet. Add PHP 8.2–8.4 × Laravel 11–12 running `composer test` +
 `composer analyse` + cs-fixer dry-run on every push.
 
 ## Later — live verification and future-proofing
@@ -72,4 +72,4 @@ once §1 lands) so a bKash version bump doesn't require a release.
 ## Non-goals
 - Checkout (non-tokenized) API — superseded by bKash.
 - Storing merchant secrets anywhere but env/config.
-- Framework support outside Laravel 6+ / PHP 7.4+.
+- Framework support outside Laravel 11+ / PHP 8.2+.

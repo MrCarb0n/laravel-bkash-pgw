@@ -35,13 +35,17 @@ class GuzzleClient implements BkashClientInterface
         $this->client = new GuzzleHttpClient($options);
     }
 
-    /** @inheritDoc */
+    /**
+     * @inheritDoc
+     */
     public function post(string $endpoint, array $payload, array $headers = []): array
     {
         return $this->request('POST', $endpoint, $payload, $headers);
     }
 
-    /** @inheritDoc */
+    /**
+     * @inheritDoc
+     */
     public function get(string $endpoint, array $headers = []): array
     {
         return $this->request('GET', $endpoint, null, $headers);
@@ -54,28 +58,45 @@ class GuzzleClient implements BkashClientInterface
             $options['json'] = $payload;
         }
 
-        // Retry on GET and idempotent POST endpoints
-        $idempotentEndpoints = [
-            '/checkout/execute',
-            '/checkout/payment/status',
-            '/checkout/general/searchTransaction',
-            '/checkout/agreement/status',
+        // Retry GETs and read-only POSTs only. Money-moving POSTs are never
+        // retried: after a timeout the caller must query status first
+        // (bKash execute allows one attempt per paymentId).
+        $path = parse_url($endpoint, PHP_URL_PATH) ?: $endpoint;
+        $readOnlySuffixes = [
+            '/query/payment',
+            '/query/agreement',
+            '/general/search-transaction',
+            '/refund/payment/status',
         ];
-        $isIdempotent = $method === 'GET' || in_array($endpoint, $idempotentEndpoints, true);
+        $isIdempotent = $method === 'GET';
+        foreach ($readOnlySuffixes as $suffix) {
+            if (str_ends_with($path, $suffix)) {
+                $isIdempotent = true;
+
+                break;
+            }
+        }
 
         $maxAttempts = $isIdempotent ? $this->retry + 1 : 1;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             try {
                 $response = $this->client->request($method, $endpoint, $options);
+
                 return $this->normalizer->normalize($response);
             } catch (GuzzleException $e) {
                 if ($attempt >= $maxAttempts) {
                     throw new NetworkException(
                         "bKash {$method} {$endpoint} failed: {$e->getMessage()}",
                         0,
-                        $e
+                        $e,
                     );
+                }
+                usleep($this->retryDelay * $attempt);
+            } catch (NetworkException $e) {
+                // 5xx / empty / malformed body: transient, retry safe calls.
+                if ($attempt >= $maxAttempts) {
+                    throw $e;
                 }
                 usleep($this->retryDelay * $attempt);
             }

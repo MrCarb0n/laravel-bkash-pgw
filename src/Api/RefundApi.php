@@ -2,28 +2,26 @@
 
 namespace Tiash\LaravelBkash\Api;
 
-use Tiash\LaravelBkash\Auth\Credentials;
 use Tiash\LaravelBkash\Auth\TokenManager;
 use Tiash\LaravelBkash\Contracts\BkashClientInterface;
-use Tiash\LaravelBkash\Http\HeaderFactory;
+use Tiash\LaravelBkash\Api\Concerns\SendsAuthenticatedRequests;
 use Tiash\LaravelBkash\Support\Amount;
 
 class RefundApi
 {
+    use SendsAuthenticatedRequests;
+
     private $client;
     private $tokenManager;
-    private $credentials;
     private $host;
 
     public function __construct(
         BkashClientInterface $client,
         TokenManager $tokenManager,
-        Credentials $credentials,
-        string $host
+        string $host,
     ) {
         $this->client       = $client;
         $this->tokenManager = $tokenManager;
-        $this->credentials  = $credentials;
         $this->host         = rtrim($host, '/');
     }
 
@@ -35,7 +33,7 @@ class RefundApi
         $amount,
         string $reason = 'Refund',
         string $sku = 'REF',
-        string $account = 'default'
+        string $account = 'default',
     ): array {
         $payload = [
             'paymentId'    => $paymentId,
@@ -45,7 +43,7 @@ class RefundApi
             'reason'       => $reason,
         ];
 
-        return $this->client->post($this->host . '/v2/tokenized-checkout/refund/payment/transaction', $payload, $this->authHeaders($account));
+        return $this->postAuthenticated($this->host . '/v2/tokenized-checkout/refund/payment/transaction', $payload, $account);
     }
 
     /** Check status of previous refunds without re-triggering them.
@@ -57,18 +55,11 @@ class RefundApi
             'trxId'     => $trxId,
         ];
 
-        return $this->client->post(
+        return $this->postAuthenticated(
             $this->host . '/v2/tokenized-checkout/refund/payment/status',
             $payload,
-            $this->authHeaders($account)
+            $account,
         );
     }
 
-    private function authHeaders(string $account): array
-    {
-        return HeaderFactory::idToken(
-            $this->tokenManager->getToken($account),
-            $this->credentials->get($account)['app_key']
-        );
-    }
 }

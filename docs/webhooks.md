@@ -5,8 +5,9 @@ bKash delivers real-time payment notifications via AWS SNS to a listener URL you
 ## Setup
 
 1. Deploy your app with the webhook route: `https://yourdomain.com/bkash/webhook`
-2. Share the URL with bKash technical support — they provision the subscription
-3. bKash sends a `SubscriptionConfirmation` message; the package verifies it and confirms automatically
+2. Set `BKASH_WEBHOOK_TOPIC_ARN` to your SNS topic ARN (e.g. `arn:aws:sns:ap-southeast-1:123456789012:bpt_01XXXXXXXXX`) — notifications from any other topic are rejected
+3. Share the URL with bKash technical support — they provision the subscription
+4. bKash sends a `SubscriptionConfirmation` message; the package verifies it and confirms automatically
 
 The webhook route is registered by `bkash:install`. It must be publicly reachable over HTTPS.
 
@@ -14,7 +15,7 @@ The webhook route is registered by `bkash:install`. It must be publicly reachabl
 
 bKash POSTs from outside your app, so exclude the route from CSRF verification or every notification gets a 419:
 
-Laravel 11+ (`bootstrap/app.php`):
+In `bootstrap/app.php`:
 
 ```php
 ->withMiddleware(function (Middleware $middleware) {
@@ -22,29 +23,20 @@ Laravel 11+ (`bootstrap/app.php`):
 })
 ```
 
-Laravel 10 and below (`app/Http/Middleware/VerifyCsrfToken.php`):
-
-```php
-protected $except = [
-    'bkash/webhook',
-];
-```
-
 ## What the package does per request
 
 1. Parses the SNS envelope
-2. Verifies the RSA-SHA1 signature against the signing certificate (host must end in `.amazonaws.com`)
-3. Rejects duplicate `MessageId`s (SNS is at-least-once delivery)
-4. Dispatches events
+2. Verifies the signature (SignatureVersion 1 = SHA1, 2 = SHA256) against the SNS certificate — the certificate URL must be a genuine `sns.<region>.amazonaws.com/SimpleNotificationService-*.pem` host and the `TopicArn` must match `BKASH_WEBHOOK_TOPIC_ARN`
+3. Atomically claims the `MessageId`; concurrent duplicates are rejected
+4. Dispatches events, and only then marks the message complete. If a listener throws, the claim is released (HTTP 500) so SNS redelivery retries your listener — make listeners idempotent anyway, since a payment can arrive via both callback and webhook
 
 ## Events
 
 | Event | Fired when |
 |---|---|
-| `WebhookReceived` | every valid notification (raw payload) |
+| `WebhookReceived` | every valid notification (raw result; transaction data under `payload['data']`) |
 | `PaymentCompleted` | inner `transactionStatus = Completed` |
 | `PaymentFailed` | inner status `Failed` / `Cancelled` |
-| `RefundCompleted` | inner `transactionType = refund` |
 
 ```php
 // app/Providers/EventServiceProvider.php
@@ -62,19 +54,19 @@ class HandleWebhook
 {
     public function handle(WebhookReceived $event): void
     {
-        $data = $event->data;
+        $data = $event->payload['data'];
 
         $data['trxID'];                  // e.g. 4J420ANOXC
         $data['amount'];
         $data['transactionStatus'];
-        $data['transactionType'];        // see constants below
+        $data['transactionType'];        // numeric channel code, see constants below
         $data['transactionReference'];   // user-provided reference
         $data['merchantInvoiceNumber'];
     }
 }
 ```
 
-Only successfully completed payments are notified. For more detail, call `Bkash::payment()->search($trxId)`.
+Only successfully completed payments are notified. For more detail, call `Bkash::payment()->search($trxId)`. Refund outcomes are confirmed via the Refund API (`status()`), not webhooks.
 
 ## Transaction types
 
@@ -102,4 +94,4 @@ Coupon transactions carry extra fields in the message:
 
 ## Invalid requests
 
-Requests failing verification return HTTP 400 with the reason. Nothing is dispatched.
+Requests failing verification return HTTP 400 with the reason. Nothing is dispatched. Listener failures return HTTP 500 so SNS retries delivery.

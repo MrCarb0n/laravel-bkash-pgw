@@ -4,7 +4,7 @@
 
 | Exception | When |
 |---|---|
-| `ApiException` | bKash returned an error payload or HTTP 4xx |
+| `ApiException` | bKash returned an error payload or HTTP 4xx (v2: `externalCode`/`errorMessageEn`; legacy `errorCode`/`statusCode` still understood) |
 | `NetworkException` | HTTP 5xx, timeout, empty body, non-JSON body |
 | `SignatureException` | invalid callback/webhook signature |
 | `BkashException` | base class for all of the above |
@@ -31,7 +31,7 @@ try {
 
 ## Error code map
 
-150+ bKash codes (2001–2150) are mapped to readable messages. Examples:
+Official bKash codes are mapped to readable messages; unknown codes keep bKash's own message. Examples:
 
 | Code | Message |
 |---|---|
@@ -40,7 +40,7 @@ try {
 | 2023 | Insufficient Balance |
 | 2033 | Transaction not found |
 | 2050 | Agreement already exists between payer and merchant |
-| 2064 | Customer limit exceeded |
+| 2062 | The payment has already been completed |
 | 2071 | Refund window expired |
 | 2086 | Invalid payout ID |
 
@@ -52,10 +52,12 @@ Full map: `src/Exceptions/ErrorCodeMap.php`.
 
 The HTTP layer retries automatically (config: `bkash.http.retry`, default 2) on:
 
-- GET requests
-- Idempotent POST endpoints: execute, payment status, search, agreement execute/status
+- GET requests (B2B payout query)
+- Read-only POST endpoints: payment query, transaction search, agreement query, refund status
 
-Non-idempotent POSTs (create, refund, payout) are never retried to avoid double charges.
+Money-moving POSTs (create, execute, refund, payout) are never retried. If execute times out, call `query()` — bKash allows only one execute attempt per paymentId.
+
+Separately, an auth rejection (`401` / error `2079`, e.g. a token revoked by credential rotation) force-refreshes the token and retries the call exactly once — the first attempt was rejected before any money moved.
 
 ## Timeouts
 

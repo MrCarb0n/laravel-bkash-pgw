@@ -14,7 +14,7 @@ $refund = Bkash::refund()->refund(
 ```
 
 Endpoint: `POST /v2/tokenized-checkout/refund/payment/transaction`
-([docs](https://developer.bka.sh/docs/refund-transaction-4))
+([docs](https://developer.bka.sh/docs/refund))
 
 Response:
 
@@ -38,7 +38,7 @@ $status = Bkash::refund()->status($paymentId, $trxId);
 ```
 
 Endpoint: `POST /v2/tokenized-checkout/refund/payment/status`
-([docs](https://developer.bka.sh/docs/refund-status-3))
+([docs](https://developer.bka.sh/docs/refund-status))
 
 Response contains a list of every individual refund:
 
@@ -65,4 +65,4 @@ Response contains a list of every individual refund:
 | 2127 | Transaction not yet completed |
 | 2023 | Insufficient balance |
 
-All codes are mapped to readable messages on `ApiException`.
+Errors come back as `externalCode`/`errorMessageEn` (sometimes with HTTP 200) and surface as `ApiException` with the real code — e.g. `2072` Refund amount not valid.

@@ -17,7 +17,9 @@ class ResponseNormalizerTest extends TestCase
         $this->normalizer = new ResponseNormalizer();
     }
 
-    /** Regression: empty body must throw a clear exception, never crash array_key_exists(null). */
+    /**
+     * Regression: empty body must throw a clear exception, never crash array_key_exists(null).
+     */
     public function test_empty_body_throws_network_exception(): void
     {
         $this->expectException(NetworkException::class);
@@ -26,7 +28,9 @@ class ResponseNormalizerTest extends TestCase
         $this->normalizer->normalize(new Response(200, [], ''));
     }
 
-    /** Regression: garbage non-JSON body must not silently return null. */
+    /**
+     * Regression: garbage non-JSON body must not silently return null.
+     */
     public function test_non_json_body_throws(): void
     {
         $this->expectException(NetworkException::class);
@@ -127,6 +131,49 @@ class ResponseNormalizerTest extends TestCase
 
         $this->normalizer->normalize(new Response(400, [], json_encode([
             'errorMessage' => 'Some error',
+        ])));
+    }
+
+    public function test_v2_external_code_error_on_http_200_throws(): void
+    {
+        try {
+            $this->normalizer->normalize(new Response(200, [], json_encode([
+                'internalCode'   => 'refund_amount_exceed_payment_amount',
+                'externalCode'   => '2072',
+                'errorMessageEn' => 'Refund amount not valid',
+            ])));
+            $this->fail('Expected ApiException');
+        } catch (ApiException $e) {
+            $this->assertSame('2072', $e->getErrorCode());
+            $this->assertSame('Refund amount not valid', $e->getMessage());
+        }
+    }
+
+    public function test_v2_external_code_preserved_on_http_400(): void
+    {
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('Refund amount not valid');
+
+        try {
+            $this->normalizer->normalize(new Response(400, [], json_encode([
+                'externalCode'   => '2072',
+                'errorMessageEn' => 'Refund amount not valid',
+            ])));
+        } catch (ApiException $e) {
+            $this->assertSame('2072', $e->getErrorCode());
+
+            throw $e;
+        }
+    }
+
+    public function test_code_2062_uses_official_meaning(): void
+    {
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('The payment has already been completed');
+
+        $this->normalizer->normalize(new Response(200, [], json_encode([
+            'statusCode'    => '2062',
+            'statusMessage' => 'The payment has already been completed',
         ])));
     }
 }

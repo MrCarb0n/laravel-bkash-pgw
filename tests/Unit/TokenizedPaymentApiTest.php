@@ -18,58 +18,12 @@ class TokenizedPaymentApiTest extends TestCase
 {
     private $cacheStore;
 
-    private function makeApi(MockHandler $handler): TokenizedPaymentApi
-    {
-        $this->cacheStore = $this->app['cache']->store('array');
-
-        $client = new GuzzleClient(
-            'https://tokenized.sandbox.bka.sh/v1.2.0-beta/tokenized',
-            ['timeout' => 30, 'connect_timeout' => 10, 'retry' => 0],
-            new ResponseNormalizer(),
-            HandlerStack::create($handler)
-        );
-
-        $credentials = new Credentials([
-            'default' => [
-                'app_key'    => 'test_app_key',
-                'app_secret' => 'test_app_secret',
-                'username'   => 'test_username',
-                'password'   => 'test_password',
-            ],
-        ]);
-
-        $tokenManager = new TokenManager(
-            $client,
-            new TokenCache($this->cacheStore),
-            $credentials,
-            'https://tokenized.sandbox.bka.sh/v1.2.0-beta/tokenized'
-        );
-
-        return new TokenizedPaymentApi(
-            $client,
-            $tokenManager,
-            $credentials,
-            new IdempotencyLock($this->cacheStore),
-            'https://tokenized.sandbox.bka.sh/v1.2.0-beta/tokenized',
-            'https://example.com/bkash/callback'
-        );
-    }
-
-    private function primeToken(): void
-    {
-        (new TokenCache($this->cacheStore))->put('default', [
-            'id_token'      => 'cached_token',
-            'refresh_token' => 'refresh_123',
-            'expires_in'    => 3600,
-        ]);
-    }
-
     public function test_create_formats_amount_and_returns_response(): void
     {
         $handler = new MockHandler([
             new Response(200, [], json_encode([
                 'statusCode'    => '0000',
-                'paymentID'     => 'PAY123',
+                'paymentId'     => 'PAY123',
                 'bkashURL'      => 'https://sandbox.payment.bka.sh/redirect?paymentID=PAY123',
                 'amount'        => '100.00',
                 'transactionStatus' => 'Initiated',
@@ -87,9 +41,10 @@ class TokenizedPaymentApiTest extends TestCase
 
         $request = json_decode($handler->getLastRequest()->getBody(), true);
         $this->assertSame('100.00', $request['amount']);
-        $this->assertSame('0011', $request['mode']);
+        $this->assertArrayNotHasKey('mode', $request);
+        $this->assertStringEndsWith('/v2/tokenized-checkout/payment/create', $handler->getLastRequest()->getUri()->getPath());
         $this->assertSame('https://example.com/bkash/callback', $request['callbackURL']);
-        $this->assertSame('PAY123', $response['paymentID']);
+        $this->assertSame('PAY123', $response['paymentId']);
 
         $authHeader = $handler->getLastRequest()->getHeaderLine('Authorization');
         $this->assertSame('cached_token', $authHeader);
@@ -120,7 +75,7 @@ class TokenizedPaymentApiTest extends TestCase
     {
         $handler = new MockHandler([
             new Response(200, [], json_encode([
-                'paymentID'         => 'PAY123',
+                'paymentId'         => 'PAY123',
                 'transactionStatus' => 'Completed',
             ])),
         ]);
@@ -131,7 +86,7 @@ class TokenizedPaymentApiTest extends TestCase
         $response = $api->query('PAY123');
 
         $request = json_decode($handler->getLastRequest()->getBody(), true);
-        $this->assertSame(['paymentID' => 'PAY123'], $request);
+        $this->assertSame(['paymentId' => 'PAY123'], $request);
         $this->assertSame('Completed', $response['transactionStatus']);
     }
 
@@ -150,7 +105,96 @@ class TokenizedPaymentApiTest extends TestCase
         $response = $api->search('TRX123');
 
         $request = json_decode($handler->getLastRequest()->getBody(), true);
-        $this->assertSame(['trxID' => 'TRX123'], $request);
+        $this->assertSame(['trxId' => 'TRX123'], $request);
         $this->assertSame('Completed', $response['transactionStatus']);
+    }
+
+    public function test_query_retries_transient_503(): void
+    {
+        $handler = new MockHandler([
+            new Response(503, [], 'unavailable'),
+            new Response(503, [], 'unavailable'),
+            new Response(200, [], json_encode(['transactionStatus' => 'Completed'])),
+        ]);
+
+        $api = $this->makeApi($handler, 2);
+        $this->primeToken();
+
+        $this->assertSame('Completed', $api->query('PAY123')['transactionStatus']);
+    }
+
+    public function test_execute_is_never_retried(): void
+    {
+        $handler = new MockHandler([
+            new Response(503, [], 'unavailable'),
+            new Response(200, [], json_encode(['transactionStatus' => 'Completed'])),
+        ]);
+
+        $api = $this->makeApi($handler, 2);
+        $this->primeToken();
+
+        $this->expectException(\Tiash\LaravelBkash\Exceptions\NetworkException::class);
+        $api->execute('PAY123');
+    }
+
+    public function test_query_refreshes_token_once_on_auth_rejection(): void
+    {
+        $handler = new MockHandler([
+            new Response(401, [], json_encode(['externalCode' => '2079', 'errorMessageEn' => 'Invalid app Token'])),
+            new Response(200, [], json_encode(['id_token' => 'fresh-token', 'refresh_token' => 'r2', 'expires_in' => 3600])),
+            new Response(200, [], json_encode(['transactionStatus' => 'Completed'])),
+        ]);
+
+        $api = $this->makeApi($handler);
+        $this->primeToken();
+
+        $this->assertSame('Completed', $api->query('PAY123')['transactionStatus']);
+        $this->assertStringEndsWith('/query/payment', $handler->getLastRequest()->getUri()->getPath());
+        $this->assertSame('fresh-token', $handler->getLastRequest()->getHeaderLine('Authorization'));
+    }
+
+    private function makeApi(MockHandler $handler, int $retry = 0): TokenizedPaymentApi
+    {
+        $this->cacheStore = $this->app['cache']->store('array');
+
+        $client = new GuzzleClient(
+            'https://tokenized.sandbox.bka.sh/v2/tokenized-checkout',
+            ['timeout' => 30, 'connect_timeout' => 10, 'retry' => $retry, 'retry_delay' => 0],
+            new ResponseNormalizer(),
+            HandlerStack::create($handler),
+        );
+
+        $credentials = new Credentials([
+            'default' => [
+                'app_key'    => 'test_app_key',
+                'app_secret' => 'test_app_secret',
+                'username'   => 'test_username',
+                'password'   => 'test_password',
+            ],
+        ]);
+
+        $tokenManager = new TokenManager(
+            $client,
+            new TokenCache($this->cacheStore),
+            $credentials,
+            'https://tokenized.sandbox.bka.sh/v2/tokenized-checkout',
+        );
+
+        return new TokenizedPaymentApi(
+            $client,
+            $tokenManager,
+            new IdempotencyLock($this->cacheStore),
+            'https://tokenized.sandbox.bka.sh/v2/tokenized-checkout',
+            'https://example.com/bkash/callback',
+        );
+    }
+
+    private function primeToken(): void
+    {
+        (new TokenCache($this->cacheStore))->put('default', [
+            'id_token'      => 'cached_token',
+            'refresh_token' => 'refresh_123',
+            'expires_in'    => 3600,
+        ]);
     }
 }

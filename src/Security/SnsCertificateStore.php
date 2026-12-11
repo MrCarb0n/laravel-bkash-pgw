@@ -25,12 +25,25 @@ class SnsCertificateStore
             return $cached;
         }
 
-        $content = @file_get_contents($url);
+        $context = stream_context_create([
+            'http' => [
+                'method'         => 'GET',
+                'timeout'        => 5,
+                'follow_location' => 0,
+            ],
+            'ssl' => [
+                'verify_peer'      => true,
+                'verify_peer_name' => true,
+            ],
+        ]);
+
+        $content = @file_get_contents($url, false, $context);
         if ($content === false) {
             throw new SignatureException("Failed to download SNS certificate from {$url}");
         }
 
         $this->cache->put($key, $content, $this->ttl);
+
         return $content;
     }
 }

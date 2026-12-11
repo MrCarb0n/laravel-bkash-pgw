@@ -1,9 +1,12 @@
 # Payouts
 
-Endpoints (per [bKash docs](https://developer.bka.sh/docs/b2b-payout-1)):
+Endpoints (legacy families — the current bKash docs index has no payout page, so these paths are carried over from the previous docs):
+
+> Payout endpoints still live in the legacy `{api_version}` families below — the current bKash docs index has no v2 payout successor, so these paths are unchanged in 2.0.
 
 - B2C: `POST {checkout-host}/{version}/checkout/payment/b2cPayment`
-- B2B: `POST {host}/{version}/tokenized/payout/{initiate,b2b,query}`
+- B2B initiate/disburse: `POST {host}/{version}/tokenized/payout/{initiate,b2b}`
+- B2B query: `GET {host}/{version}/tokenized/payout/query/{payoutID}` (shape per bKash's official tokenized-checkout JS; verified live against sandbox 2026-12-12 — initiate, query, and the `b2b` disbursement route's amount validation all respond as documented)
 
 The checkout host is configured separately (`checkout_urls`, env `BKASH_CHECKOUT_*_BASE_URL`) because B2C belongs to the Checkout API family, not Tokenized.
 
@@ -21,7 +24,7 @@ Bkash::payout()->disburse(
 // $result['trxID'], $result['transactionStatus'], $result['b2cFee']
 ```
 
-Requires the B2C product enabled on your merchant account.
+Requires the B2C product enabled on your merchant account. The checkout host authenticates with **Checkout-API credentials**, not tokenized ones (sandbox-verified: tokenized credentials are rejected at its grant endpoint) — set the optional `checkout_app_key` / `checkout_app_secret` / `checkout_username` / `checkout_password` account fields (env: `BKASH_CHECKOUT_*`) issued for the Checkout API.
 
 ## B2B — pay another bKash merchant
 
@@ -54,6 +57,7 @@ Notes from bKash docs:
 - amount must be ≥ 1.00
 - `merchantInvoiceNumber`: max 256 chars, no spaces or special characters except `_` and `-`
 - On certain error codes you must call `queryB2B()` before retrying — the response tells you if a payout already went through
+- If `disburseB2BWorkflow()` times out during disbursement, the `NetworkException` message contains the `payoutID` — call `queryB2B($payoutId)` before retrying instead of running the workflow again
 
 ## Refunds
 

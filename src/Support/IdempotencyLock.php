@@ -29,15 +29,24 @@ class IdempotencyLock
         } catch (\Throwable $e) {
             // On failure, remove lock so it can be retried
             $this->cache->forget($lockKey);
+
             throw $e;
         }
     }
 
-    public function checkAndMark(string $key): bool
+    public function checkAndMark(string $key, ?int $ttl = null): bool
     {
         $lockKey = "bkash_dedup_{$key}";
 
         // Atomic check-and-mark using add()
-        return $this->cache->add($lockKey, true, $this->ttl);
+        return $this->cache->add($lockKey, true, $ttl ?? $this->ttl);
+    }
+
+    /**
+     * Undo checkAndMark(), e.g. when event listeners fail after marking.
+     */
+    public function unmark(string $key): void
+    {
+        $this->cache->forget("bkash_dedup_{$key}");
     }
 }

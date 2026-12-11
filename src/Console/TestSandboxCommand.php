@@ -34,13 +34,14 @@ class TestSandboxCommand extends Command
                 'merchantInvoiceNumber' => 'TEST-' . uniqid(),
             ], $account);
 
-            if (empty($payment['paymentID'])) {
-                throw new \RuntimeException('create returned no paymentID: ' . json_encode($payment));
+            $paymentId = $payment['paymentId'] ?? $payment['paymentID'] ?? null;
+            if (empty($paymentId)) {
+                throw new \RuntimeException('create returned no paymentId: ' . json_encode($payment));
             }
-            $this->info('   OK (paymentID ' . $payment['paymentID'] . ')');
+            $this->info('   OK (paymentId ' . $paymentId . ')');
 
             $this->line('3/3 Querying payment status...');
-            $status = $payments->query($payment['paymentID'], $account);
+            $status = $payments->query($paymentId, $account);
             $this->info('   OK (status: ' . ($status['transactionStatus'] ?? $status['paymentStatus'] ?? 'unknown') . ')');
         } catch (Throwable $e) {
             $this->error('FAILED: ' . $e->getMessage());

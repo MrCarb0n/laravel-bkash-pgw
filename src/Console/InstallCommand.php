@@ -11,20 +11,10 @@ class InstallCommand extends Command
 
     public function handle(): int
     {
-        $this->call('vendor:publish', [
-            '--tag' => 'bkash-config',
-            '--force' => true,
-        ]);
-
-        $this->call('vendor:publish', [
-            '--tag' => 'bkash-routes',
-            '--force' => true,
-        ]);
-
-        $this->call('vendor:publish', [
-            '--tag' => 'bkash-views',
-            '--force' => true,
-        ]);
+        // No --force: never overwrite config/routes/views the user may have edited.
+        $this->call('vendor:publish', ['--tag' => 'bkash-config']);
+        $this->call('vendor:publish', ['--tag' => 'bkash-routes']);
+        $this->call('vendor:publish', ['--tag' => 'bkash-views']);
 
         $this->info('bKash config, routes, and views published.');
         $this->newLine();
@@ -38,8 +28,9 @@ class InstallCommand extends Command
         $this->line('     - BKASH_USERNAME');
         $this->line('     - BKASH_PASSWORD');
         $this->line('  4. Set BKASH_CALLBACK_URL to your public HTTPS endpoint');
-        $this->line('  5. For production: IP whitelist your server with bKash');
-        $this->line('  6. Run: php artisan bkash:test-sandbox to verify connectivity');
+        $this->line('  5. Set BKASH_WEBHOOK_TOPIC_ARN to your SNS topic ARN (required in production)');
+        $this->line('  6. For production: IP whitelist your server with bKash');
+        $this->line('  7. Run: php artisan bkash:test-sandbox to verify connectivity');
         $this->newLine();
 
         $this->warn('⚠️  Production requires:');
