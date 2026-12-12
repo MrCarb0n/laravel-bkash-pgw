@@ -4,7 +4,9 @@ namespace Tiash\LaravelBkash\Events;
 
 class PaymentFailed
 {
-    /** @var array */
+    /**
+     * @var array
+     */
     public $payload;
 
     public function __construct(array $payload)

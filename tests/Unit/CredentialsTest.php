@@ -8,11 +8,6 @@ use Tiash\LaravelBkash\Tests\TestCase;
 
 class CredentialsTest extends TestCase
 {
-    private function credentials(array $accounts): Credentials
-    {
-        return new Credentials($accounts);
-    }
-
     public function test_returns_account_when_complete(): void
     {
         $creds = $this->credentials([
@@ -43,5 +38,9 @@ class CredentialsTest extends TestCase
         $this->credentials([
             'default' => ['app_key' => '', 'app_secret' => 's', 'username' => 'u', 'password' => 'p'],
         ])->get('default');
+    }
+    private function credentials(array $accounts): Credentials
+    {
+        return new Credentials($accounts);
     }
 }

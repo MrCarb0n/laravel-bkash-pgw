@@ -4,7 +4,9 @@ namespace Tiash\LaravelBkash\Events;
 
 class RefundCompleted
 {
-    /** @var array */
+    /**
+     * @var array
+     */
     public $payload;
 
     public function __construct(array $payload)

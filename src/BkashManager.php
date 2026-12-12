@@ -18,7 +18,7 @@ class BkashManager
         TokenizedPaymentApi $payment,
         RefundApi $refund,
         AgreementApi $agreement,
-        PayoutApi $payout
+        PayoutApi $payout,
     ) {
         $this->payment   = $payment;
         $this->refund    = $refund;
@@ -26,25 +26,33 @@ class BkashManager
         $this->payout    = $payout;
     }
 
-    /** Tokenized checkout operations: create, execute, query, search. */
+    /**
+     * Tokenized checkout operations: create, execute, query, search.
+     */
     public function payment(): TokenizedPaymentApi
     {
         return $this->payment;
     }
 
-    /** Refund operations: refund, status. */
+    /**
+     * Refund operations: refund, status.
+     */
     public function refund(): RefundApi
     {
         return $this->refund;
     }
 
-    /** Agreement (mandate) operations: create, execute, status. */
+    /**
+     * Agreement (mandate) operations: create, execute, status.
+     */
     public function agreement(): AgreementApi
     {
         return $this->agreement;
     }
 
-    /** B2C payout operations: disburse. */
+    /**
+     * B2C payout operations: disburse.
+     */
     public function payout(): PayoutApi
     {
         return $this->payout;
