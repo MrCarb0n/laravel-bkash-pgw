@@ -6,7 +6,7 @@ Endpoints (legacy families — the current bKash docs index has no payout page, 
 
 - B2C: `POST {checkout-host}/{version}/checkout/payment/b2cPayment`
 - B2B initiate/disburse: `POST {host}/{version}/tokenized/payout/{initiate,b2b}`
-- B2B query: `GET {host}/{version}/tokenized/payout/query/{payoutID}` (shape per bKash's official tokenized-checkout JS; verified live against sandbox 2026-12-12 — initiate, query, and the `b2b` disbursement route's amount validation all respond as documented)
+- B2B query: `GET {host}/{version}/tokenized/payout/query/{payoutID}` (shape per bKash's official tokenized-checkout JS; verified live against sandbox 2026-12-12 — initiate/query succeed, disbursement reaches receiver validation: `2134` for a personal wallet, `2012` for the merchant's own wallet, so completion needs a second merchant receiver)
 
 The checkout host is configured separately (`checkout_urls`, env `BKASH_CHECKOUT_*_BASE_URL`) because B2C belongs to the Checkout API family, not Tokenized.
 
