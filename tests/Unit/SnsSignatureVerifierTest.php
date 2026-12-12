@@ -30,7 +30,7 @@ class SnsSignatureVerifierTest extends TestCase
 
         $this->cache = new Repository(new ArrayStore());
 
-        $this->certStore = $this->createMock(SnsCertificateStore::class);
+        $this->certStore = $this->createStub(SnsCertificateStore::class);
         // Real SNS serves an X.509 cert; any PEM payload openssl_pkey_get_public parses works here.
         $this->certStore->method('get')->willReturn($this->publicKeyPem);
 

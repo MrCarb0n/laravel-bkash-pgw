@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- PHP 8.2+
-- Laravel 11+ (12 supported)
+- PHP 8.3+
+- Laravel 12+ (13 supported)
 - Guzzle 7+
 - bKash merchant account ([developer.bka.sh](https://developer.bka.sh))
 

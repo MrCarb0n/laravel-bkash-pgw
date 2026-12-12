@@ -14,7 +14,7 @@ Payout endpoints remain on the legacy families (no v2 successor in current docs)
 
 ### Changed (breaking)
 
-- PHP ^8.2, Laravel ^11|^12; `minimum-stability: stable`; dependencies updated (Laravel 12, zero `composer audit` advisories)
+- PHP ^8.3, Laravel ^12|^13, Guzzle ^7|^8; `minimum-stability: stable`; dependencies updated (Laravel 13, Guzzle 8, PHPUnit 12, zero `composer audit` advisories)
 - `TokenizedPaymentApi`: `create()` posts to `/payment/create` (or `/payment-with-agreement/create` when `agreementId` is passed); `execute()`/`query()` use `paymentId`; `search()` key is `trxId`; new `executeWithAgreement()`
 - `AgreementApi`: v2 flow — create returns `agreementId`; `execute()`/`status()`/`cancel()` (new) take `agreementId`
 - Callback: agreement callbacks fire new `AgreementCompleted` event instead of `PaymentCompleted`; payment callbacks deduplicate completion events by transaction for 90 days

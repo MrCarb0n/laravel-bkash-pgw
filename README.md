@@ -4,7 +4,7 @@ bKash PGW (Tokenized Checkout) integration for Laravel — payments, refunds, ag
 
 [![Packagist Version](https://img.shields.io/packagist/v/mrcarb0n/laravel-bkash-pgw.svg)](https://packagist.org/packages/mrcarb0n/laravel-bkash-pgw)
 [![Packagist Downloads](https://img.shields.io/packagist/dt/mrcarb0n/laravel-bkash-pgw.svg)](https://packagist.org/packages/mrcarb0n/laravel-bkash-pgw)
-[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-8892BF.svg)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/PHP-8.3%2B-8892BF.svg)](https://php.net)
 [![Laravel Version](https://img.shields.io/badge/Laravel-11%2B-FF2D20.svg)](https://laravel.com)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen.svg)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-brightgreen.svg)](https://phpstan.org)
@@ -22,8 +22,8 @@ bKash PGW (Tokenized Checkout) integration for Laravel — payments, refunds, ag
 
 ## Requirements
 
-- PHP 8.2+
-- Laravel 11+ (12 supported)
+- PHP 8.3+
+- Laravel 12+ (13 supported)
 - Guzzle 7+
 - bKash merchant account ([developer.bka.sh](https://developer.bka.sh))
 

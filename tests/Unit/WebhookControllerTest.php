@@ -21,7 +21,7 @@ class WebhookControllerTest extends TestCase
         ]);
         $publicKey = openssl_pkey_get_details($key)['key'];
 
-        $certStore = $this->createMock(SnsCertificateStore::class);
+        $certStore = $this->createStub(SnsCertificateStore::class);
         $certStore->method('get')->willReturn($publicKey);
 
         $cache = new Repository(new ArrayStore());
@@ -87,7 +87,7 @@ class WebhookControllerTest extends TestCase
         ]);
         $publicKey = openssl_pkey_get_details($key)['key'];
 
-        $certStore = $this->createMock(SnsCertificateStore::class);
+        $certStore = $this->createStub(SnsCertificateStore::class);
         $certStore->method('get')->willReturn($publicKey);
 
         $verifier = new SnsSignatureVerifier($certStore, new Repository(new ArrayStore()));
@@ -133,7 +133,7 @@ class WebhookControllerTest extends TestCase
 
     public function test_unexpected_verification_error_does_not_leak_message(): void
     {
-        $verifier = $this->createMock(SnsSignatureVerifier::class);
+        $verifier = $this->createStub(SnsSignatureVerifier::class);
         $verifier->method('verify')->willThrowException(new \RuntimeException('secret db detail'));
 
         $controller = new WebhookController($verifier);
