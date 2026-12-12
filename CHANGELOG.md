@@ -5,6 +5,21 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-13
+
+Patch release: lock-hash sync, repo-wide formatting, and CI workflow that were
+initially re-tagged into v2.0.0; the v2.0.0 tag was restored to its originally
+published commit for Packagist immutability.
+
+### Fixed
+
+- `composer.lock` content-hash synced with `composer.json`
+- php-cs-fixer runs on PHP 8.6 (`setUnsupportedPhpVersionAllowed`); codebase formatted repo-wide (no behavior change)
+
+### Added
+
+- GitHub Actions CI matrix: PHP 8.3–8.5 × Laravel 12–13 (tests, PHPStan, cs-fixer dry-run)
+
 ## [2.0.0] - 2026-12-12
 
 Breaking: Tokenized Checkout moved from the legacy `v1.2.0-beta` contract to the
