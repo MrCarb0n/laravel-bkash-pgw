@@ -37,7 +37,7 @@ class SnsCertificateStore
             ],
         ]);
 
-        $content = @file_get_contents($url, false, $context);
+        $content = file_get_contents($url, false, $context);
         if ($content === false) {
             throw new SignatureException("Failed to download SNS certificate from {$url}");
         }

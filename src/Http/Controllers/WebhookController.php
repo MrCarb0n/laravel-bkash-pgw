@@ -102,6 +102,6 @@ class WebhookController extends Controller
             ],
         ]);
 
-        return @file_get_contents($subscribeUrl, false, $context) !== false;
+        return file_get_contents($subscribeUrl, false, $context) !== false;
     }
 }
