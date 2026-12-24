@@ -5,6 +5,19 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-25
+
+Patch release: aligns docs with the current bKash v2 developer portal, removes dead code, and drops error suppression.
+
+### Changed
+
+- Doc links now point to `developer.bka.sh/v2/docs/...` (create-payment-3, create-agreement-1, refund, refund-status)
+- Removed unused `@deprecated` `TokenizedPaymentApi::MODE_CHECKOUT` and `MODE_AGREEMENT_PAYMENT` constants (`mode` is a v2 response field, not a request parameter)
+
+### Fixed
+
+- Removed `@file_get_contents()` error suppression in `SnsCertificateStore` and `WebhookController::confirmSubscription`
+
 ## [2.0.1] - 2026-12-13
 
 Patch release: lock-hash sync, repo-wide formatting, and CI workflow that were
