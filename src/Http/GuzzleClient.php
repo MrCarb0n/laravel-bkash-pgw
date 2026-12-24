@@ -58,9 +58,7 @@ class GuzzleClient implements BkashClientInterface
             $options['json'] = $payload;
         }
 
-        // Retry GETs and read-only POSTs only. Money-moving POSTs are never
-        // retried: after a timeout the caller must query status first
-        // (bKash execute allows one attempt per paymentId).
+        // Retry GETs and read-only POSTs only; money-moving POSTs are not retried.
         $path = parse_url($endpoint, PHP_URL_PATH) ?: $endpoint;
         $readOnlySuffixes = [
             '/query/payment',

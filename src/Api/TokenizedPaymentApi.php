@@ -12,20 +12,11 @@ use Tiash\LaravelBkash\Support\IdempotencyLock;
  * v2 Tokenized Checkout endpoints under {host}/v2/tokenized-checkout.
  * Note the v2 casing: JSON uses paymentId/trxId (callbacks still use paymentID).
  *
- * @see https://developer.bka.sh/docs/create-payment-3
+ * @see https://developer.bka.sh/v2/docs/create-payment-3
  */
 class TokenizedPaymentApi
 {
     use SendsAuthenticatedRequests;
-
-    /**
-     * @deprecated v2 has no mode field; kept for BC with existing references.
-     */
-    public const MODE_CHECKOUT = '0011';
-    /**
-     * @deprecated v2 has no mode field; kept for BC with existing references.
-     */
-    public const MODE_AGREEMENT_PAYMENT = '0001';
 
     private $client;
     private $tokenManager;

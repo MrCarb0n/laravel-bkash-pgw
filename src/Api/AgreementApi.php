@@ -10,7 +10,7 @@ use Tiash\LaravelBkash\Api\Concerns\SendsAuthenticatedRequests;
  * v2 agreement endpoints under {host}/v2/tokenized-checkout/agreement.
  * In v2 the create response already contains agreementId, and execute/query/cancel take it.
  *
- * @see https://developer.bka.sh/docs/create-agreement-1
+ * @see https://developer.bka.sh/v2/docs/create-agreement-1
  */
 class AgreementApi
 {

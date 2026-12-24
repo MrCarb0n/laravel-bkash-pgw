@@ -27,8 +27,7 @@ class CallbackController extends Controller
     }
 
     /** Handle bKash redirect callback: execute payment/agreement, dispatch events once.
-     *  No signature check: the execute API is the verification (server-to-server,
-     *  one attempt per paymentId, only completes for a genuinely verified payment). */
+     *  The execute API is the server-to-server verification (one attempt per paymentId). */
     public function handle(Request $request)
     {
         $status      = $request->query('status');

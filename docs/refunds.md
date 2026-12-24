@@ -14,7 +14,7 @@ $refund = Bkash::refund()->refund(
 ```
 
 Endpoint: `POST /v2/tokenized-checkout/refund/payment/transaction`
-([docs](https://developer.bka.sh/docs/refund))
+([docs](https://developer.bka.sh/v2/docs/refund))
 
 Response:
 
@@ -38,7 +38,7 @@ $status = Bkash::refund()->status($paymentId, $trxId);
 ```
 
 Endpoint: `POST /v2/tokenized-checkout/refund/payment/status`
-([docs](https://developer.bka.sh/docs/refund-status))
+([docs](https://developer.bka.sh/v2/docs/refund-status))
 
 Response contains a list of every individual refund:
 

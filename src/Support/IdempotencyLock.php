@@ -19,7 +19,6 @@ class IdempotencyLock
     {
         $lockKey = "bkash_idempotent_{$key}";
 
-        // Use atomic add() - only succeeds if key doesn't exist
         if (!$this->cache->add($lockKey, true, $this->ttl)) {
             throw new \RuntimeException("Idempotency key {$key} already used");
         }
@@ -27,7 +26,6 @@ class IdempotencyLock
         try {
             return $callback();
         } catch (\Throwable $e) {
-            // On failure, remove lock so it can be retried
             $this->cache->forget($lockKey);
 
             throw $e;
@@ -38,7 +36,6 @@ class IdempotencyLock
     {
         $lockKey = "bkash_dedup_{$key}";
 
-        // Atomic check-and-mark using add()
         return $this->cache->add($lockKey, true, $ttl ?? $this->ttl);
     }
 
